@@ -171,7 +171,7 @@ For the authoritative current set of runtime-tunable VAD keys and their defaults
 
 ```bash
 python scripts/asr/transcribe_file.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --input-file audio.wav \
   --custom-configuration "neural_vad.onset:0.9,neural_vad.min_duration_off:0.8"
 ```
@@ -201,7 +201,7 @@ Control utterance start/end detection. Most are runtime-tunable via client flags
 
 ```bash
 python scripts/asr/transcribe_file.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --input-file audio.wav \
   --start-history 300 \
   --start-threshold 0.2 \
@@ -286,7 +286,7 @@ riva-build --config-path=pkg://servicemaker.configs.asr --config-name=streaming 
 
 ```bash
 python scripts/asr/transcribe_file.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --input-file audio.wav \
   --custom-configuration "neural_vad.onset:0.9,neural_vad.min_duration_off:0.8"
 ```

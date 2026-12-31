@@ -51,8 +51,8 @@ Fetch the current `CONTAINER_ID` from the support matrix.
 ```bash
 export CONTAINER_ID=<container-id-from-support-matrix>
 export LOCAL_NIM_CACHE=~/.cache/nim
-mkdir -p $LOCAL_NIM_CACHE
-sudo chown 1000:1000 $LOCAL_NIM_CACHE
+mkdir -p "$LOCAL_NIM_CACHE"
+sudo chown 1000:1000 "$LOCAL_NIM_CACHE"
 
 docker run -it --rm --name=$CONTAINER_ID \
   --runtime=nvidia \
@@ -61,15 +61,15 @@ docker run -it --rm --name=$CONTAINER_ID \
   -e NGC_API_KEY \
   -e NIM_HTTP_API_PORT=9000 \
   -e NIM_GRPC_API_PORT=50051 \
-  -p 9000:9000 \
-  -p 50051:50051 \
+  -p 127.0.0.1:9000:9000 \
+  -p 127.0.0.1:50051:50051 \
   -v $LOCAL_NIM_CACHE:/opt/nim/.cache \
   nvcr.io/nim/nvidia/$CONTAINER_ID:latest
 ```
 
 `NIM_TAGS_SELECTOR` is optional for NMT — the container selects the best profile for your GPU automatically.
 
-> **Security note:** Environment variables passed via `-e` to Docker are visible in `docker inspect` output and process listings. For production, use Docker secrets or a secrets manager instead of passing credentials as env vars.
+> **Security note:** `-e NGC_API_KEY` inherits the key without expanding its value into Docker CLI arguments. Docker administrators can still read the container environment via `docker inspect`. For production, use a secrets manager and a delivery method supported by the deployed service. See [security guidance](setup.md#security-and-reproducible-deployments).
 
 ## Step 2 — Verify Readiness
 
@@ -84,7 +84,7 @@ If a container was already running when you arrived (shared dev box, mystery pro
 ```bash
 python3 - <<'PY'
 import sys, riva.client
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 nmt = riva.client.NeuralMachineTranslationClient(auth)
 try:
     cfg = nmt.get_config("")    # empty model name returns all loaded models
@@ -108,7 +108,7 @@ The set of supported language pairs is per-model and discovered at runtime:
 
 ```bash
 python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --list-models
 ```
 
@@ -117,6 +117,8 @@ Use these codes verbatim in `--source-language-code` / `--target-language-code` 
 ## Step 4 — Run Translation
 
 ### Quick path — inline (no separate scripts, no upstream coupling)
+
+See [credential handling](setup.md#security-and-reproducible-deployments) before running authenticated commands. The Python recipe reads the key in process, keeping it out of client process arguments.
 
 This recipe uses only the `nvidia-riva-client` pip package — no `python-clients` clone, no `docker exec`, no vendored scripts. It travels with this SKILL.md, so any update to the skill includes the latest recipe.
 
@@ -128,7 +130,7 @@ First, discover the function-id. Pick a **specific** model rather than relying o
 NVCF_FUNCTIONS_JSON=$(mktemp)
 trap 'rm -f "$NVCF_FUNCTIONS_JSON"' EXIT
 
-curl -fsS -H "Authorization: Bearer $NVIDIA_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$NVIDIA_API_KEY" | curl -fsS --header @- \
   --output "$NVCF_FUNCTIONS_JSON" \
   "https://api.nvcf.nvidia.com/v2/nvcf/functions?visibility=public,authorized"
 
@@ -156,7 +158,7 @@ Then anchor on a specific name (replace `riva-translate-1_6b` with whichever you
 NVCF_FUNCTIONS_JSON=$(mktemp)
 trap 'rm -f "$NVCF_FUNCTIONS_JSON"' EXIT
 
-curl -fsS -H "Authorization: Bearer $NVIDIA_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$NVIDIA_API_KEY" | curl -fsS --header @- \
   --output "$NVCF_FUNCTIONS_JSON" \
   "https://api.nvcf.nvidia.com/v2/nvcf/functions?visibility=public,authorized"
 
@@ -195,7 +197,7 @@ for t in resp.translations:
 PY
 ```
 
-**Self-hosted:** drop `FID=...` and set `SERVER=0.0.0.0:50051` — the heredoc auto-skips the cloud metadata. Pass `model="<model-name-from-probe>"` if the running NIM serves more than one NMT model.
+**Self-hosted:** drop `FID=...` and set `SERVER=localhost:50051` — the heredoc auto-skips the cloud metadata. Pass `model="<model-name-from-probe>"` if the running NIM serves more than one NMT model.
 
 For language codes accepted by a specific server, use the inline probe from Step 2 — codes are server-defined and may differ from documented values.
 
@@ -208,7 +210,7 @@ PY_CLIENTS=~/.cache/riva-skills/python-clients
 [ -d "$PY_CLIENTS" ] || git clone --depth 1 https://github.com/nvidia-riva/python-clients "$PY_CLIENTS"
 
 python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "This will become German words." \
   --source-language-code en-US \
   --target-language-code de-DE
@@ -216,7 +218,7 @@ python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
 
 Output has a `##` prefix added by the client script (not the model).
 
-> **Note.** `python-clients` tags are stale (last tag is `r2.19.0` while pip ships much newer) — always use `main`, which `git clone --depth 1` pulls by default. If `main` briefly outpaces your installed `nvidia-riva-client` and a script fails with `ImportError`, fall back to the inline Quick path above (it depends only on the pip package).
+> **Reproducibility note.** The shallow clone above follows the default branch for interactive exploration. For a reproducible deployment, check out a reviewed commit compatible with your pinned `nvidia-riva-client` version before running scripts. If a script fails with `ImportError`, use the inline Quick path above, which depends only on the pip package. See [dependency guidance](setup.md#security-and-reproducible-deployments).
 
 ### Protect Terms from Translation (`<dnt>` tags)
 
@@ -224,7 +226,7 @@ Wrap terms in `<dnt>...</dnt>` to prevent them from being translated. **`<dnt>` 
 
 ```bash
 python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "<dnt>NVIDIA NIM</dnt> provides optimized inference." \
   --source-language-code en-US \
   --target-language-code fr-FR
@@ -238,7 +240,7 @@ Translate multiple lines (one input per line in the file):
 
 ```bash
 python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text-file input_text.txt \
   --source-language-code en \
   --target-language-code de \
@@ -251,7 +253,7 @@ For target languages that produce longer output than the source (Arabic, Turkish
 
 ```bash
 python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Despite numerous challenges, several countries committed to net-zero by 2050." \
   --source-language-code en-US \
   --target-language-code ar-AR \
@@ -264,7 +266,7 @@ Default is 20; range is 0–256. Higher values allow longer output but can incre
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `--server` | gRPC endpoint | `0.0.0.0:50051` |
+| `--server` | gRPC endpoint | `localhost:50051` |
 | `--text` | Text to translate | — |
 | `--text-file` | File with one input per line | — |
 | `--source-language-code` | Source language (use codes from `--list-models`) | `en-US` |
@@ -303,7 +305,7 @@ helm install riva-nmt <chart> -f custom-values.yaml
 
 ```bash
 python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Hello, world." \
   --source-language-code en-US \
   --target-language-code de-DE
@@ -313,7 +315,7 @@ python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
 
 ```bash
 python3 "$PY_CLIENTS/scripts/nmt/nmt.py" \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "<dnt>NVIDIA NIM</dnt> provides optimized inference." \
   --source-language-code en-US \
   --target-language-code fr-FR

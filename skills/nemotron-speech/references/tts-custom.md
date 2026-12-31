@@ -73,8 +73,8 @@ export CONTAINER_ID=<base-NIM-image-matching-your-TTS-model-family>
 export NIM_EXPORT_PATH=~/nim_export
 export ARTIFACT_DIR=/path/to/artifacts         # directory containing your .riva file
 
-mkdir -p $NIM_EXPORT_PATH
-sudo chown 1000:1000 $NIM_EXPORT_PATH
+mkdir -p "$NIM_EXPORT_PATH"
+sudo chown 1000:1000 "$NIM_EXPORT_PATH"
 ```
 
 See [setup.md → Cache directory ownership](setup.md#cache-directory-ownership) for the `chown 1000:1000` rationale.
@@ -167,14 +167,14 @@ docker run -it --rm --name=$CONTAINER_ID \
   -e NIM_DISABLE_MODEL_DOWNLOAD=true \
   -e NIM_HTTP_API_PORT=9000 \
   -e NIM_GRPC_API_PORT=50051 \
-  -p 9000:9000 \
-  -p 50051:50051 \
+  -p 127.0.0.1:9000:9000 \
+  -p 127.0.0.1:50051:50051 \
   -v $NIM_EXPORT_PATH:/opt/nim/export \
   -e NIM_EXPORT_PATH=/opt/nim/export \
   nvcr.io/nim/nvidia/$CONTAINER_ID:latest
 ```
 
-> **Security note:** Environment variables passed via `-e` to Docker are visible in `docker inspect` output and process listings. For production, use Docker secrets or a secrets manager.
+> **Security note:** `-e NGC_API_KEY` inherits the key without expanding its value into Docker CLI arguments. Docker administrators can still read the container environment via `docker inspect`. For production, use a secrets manager and a delivery method supported by the deployed service. See [security guidance](setup.md#security-and-reproducible-deployments).
 
 `NIM_DISABLE_MODEL_DOWNLOAD=true` prevents the container from downloading pre-trained models from NGC and uses the custom repository from `NIM_EXPORT_PATH` instead.
 
@@ -191,7 +191,7 @@ Confirm TTS models are actually loaded (inline probe, needs only `pip install nv
 python3 - <<'PY'
 import sys, riva.client
 from riva.client.proto.riva_tts_pb2 import RivaSynthesisConfigRequest
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 try:
     cfg = riva.client.SpeechSynthesisService(auth).stub.GetRivaSynthesisConfig(
         RivaSynthesisConfigRequest(), metadata=auth.get_auth_metadata())
@@ -211,7 +211,7 @@ PY
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Hello from my custom TTS voice." \
   --voice <VOICE_NAME> \
   --output output.wav
@@ -221,7 +221,7 @@ List voices exposed by the custom NIM:
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --list-voices
 ```
 

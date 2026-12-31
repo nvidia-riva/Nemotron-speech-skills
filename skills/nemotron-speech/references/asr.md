@@ -60,6 +60,8 @@ For **runtime feature questions** (word boosting, force_eou, ITN, diarization, e
 
 ## Option A — Cloud-Hosted Inference (build.nvidia.com)
 
+See [credential handling](setup.md#security-and-reproducible-deployments) before running authenticated commands. Prefer the Python Quick path below to keep keys out of client process arguments.
+
 **Setup:** `pip install -U nvidia-riva-client`, then clone https://github.com/nvidia-riva/python-clients and `cd` into it.
 
 **Auth:** Set `NVIDIA_API_KEY` — either a build.nvidia.com personal key, or an NGC personal key with the **Cloud Functions** scope enabled (the same NGC key you use for `docker login nvcr.io`). Most users export the same value to both `NVIDIA_API_KEY` and `NGC_API_KEY`.
@@ -72,7 +74,7 @@ For **runtime feature questions** (word boosting, force_eou, ITN, diarization, e
 NVCF_FUNCTIONS_JSON=$(mktemp)
 trap 'rm -f "$NVCF_FUNCTIONS_JSON"' EXIT
 
-curl -fsS -H "Authorization: Bearer $NVIDIA_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$NVIDIA_API_KEY" | curl -fsS --header @- \
   --output "$NVCF_FUNCTIONS_JSON" \
   "https://api.nvcf.nvidia.com/v2/nvcf/functions?visibility=public,authorized"
 
@@ -134,8 +136,8 @@ export NIM_TAGS_SELECTOR="<selector-from-support-matrix>"
 
 ```bash
 export LOCAL_NIM_CACHE=~/.cache/nim
-mkdir -p $LOCAL_NIM_CACHE
-sudo chown 1000:1000 $LOCAL_NIM_CACHE
+mkdir -p "$LOCAL_NIM_CACHE"
+sudo chown 1000:1000 "$LOCAL_NIM_CACHE"
 
 docker run -it --rm --name=$CONTAINER_ID \
   --runtime=nvidia \
@@ -145,8 +147,8 @@ docker run -it --rm --name=$CONTAINER_ID \
   -e NIM_TAGS_SELECTOR \
   -e NIM_HTTP_API_PORT=9000 \
   -e NIM_GRPC_API_PORT=50051 \
-  -p 9000:9000 \
-  -p 50051:50051 \
+  -p 127.0.0.1:9000:9000 \
+  -p 127.0.0.1:50051:50051 \
   -v $LOCAL_NIM_CACHE:/opt/nim/.cache \
   nvcr.io/nim/nvidia/$CONTAINER_ID:latest
 ```
@@ -159,8 +161,8 @@ Omit `-v $LOCAL_NIM_CACHE:/opt/nim/.cache` to skip caching (re-downloads model o
 
 ```bash
 export NIM_EXPORT_PATH=~/nim_export
-mkdir -p $NIM_EXPORT_PATH
-sudo chown 1000:1000 $NIM_EXPORT_PATH
+mkdir -p "$NIM_EXPORT_PATH"
+sudo chown 1000:1000 "$NIM_EXPORT_PATH"
 export NIM_TAGS_SELECTOR="name=<model-name>,mode=<str|offline>,model_type=rmir"
 
 ```
@@ -174,7 +176,7 @@ docker run -it --rm --name=$CONTAINER_ID \
   --runtime=nvidia --gpus '"device=0"' --shm-size=8GB \
   -e NGC_API_KEY -e NIM_TAGS_SELECTOR \
   -e NIM_HTTP_API_PORT=9000 -e NIM_GRPC_API_PORT=50051 \
-  -p 9000:9000 -p 50051:50051 \
+  -p 127.0.0.1:9000:9000 -p 127.0.0.1:50051:50051 \
   -v $NIM_EXPORT_PATH:/opt/nim/export \
   -e NIM_EXPORT_PATH=/opt/nim/export \
   nvcr.io/nim/nvidia/$CONTAINER_ID:latest
@@ -185,7 +187,7 @@ docker run -it --rm --name=$CONTAINER_ID \
   -e NGC_API_KEY -e NIM_TAGS_SELECTOR \
   -e NIM_DISABLE_MODEL_DOWNLOAD=true \
   -e NIM_HTTP_API_PORT=9000 -e NIM_GRPC_API_PORT=50051 \
-  -p 9000:9000 -p 50051:50051 \
+  -p 127.0.0.1:9000:9000 -p 127.0.0.1:50051:50051 \
   -v $NIM_EXPORT_PATH:/opt/nim/export \
   -e NIM_EXPORT_PATH=/opt/nim/export \
   nvcr.io/nim/nvidia/$CONTAINER_ID:latest
@@ -205,7 +207,7 @@ If a container was already running when you arrived (shared dev box, mystery pro
 python3 - <<'PY'
 import sys, riva.client
 from riva.client.proto.riva_asr_pb2 import RivaSpeechRecognitionConfigRequest
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 try:
     cfg = riva.client.ASRService(auth).stub.GetRivaSpeechRecognitionConfig(
         RivaSpeechRecognitionConfigRequest(), metadata=auth.get_auth_metadata())
@@ -233,7 +235,7 @@ This recipe uses only the `nvidia-riva-client` pip package — no `python-client
 NVCF_FUNCTIONS_JSON=$(mktemp)
 trap 'rm -f "$NVCF_FUNCTIONS_JSON"' EXIT
 
-curl -fsS -H "Authorization: Bearer $NVIDIA_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$NVIDIA_API_KEY" | curl -fsS --header @- \
   --output "$NVCF_FUNCTIONS_JSON" \
   "https://api.nvcf.nvidia.com/v2/nvcf/functions?visibility=public,authorized"
 
@@ -290,7 +292,7 @@ for resp in asr.streaming_response_generator(audio_chunks=chunks, streaming_conf
 PY
 ```
 
-**Self-hosted:** drop `FID=...` and set `SERVER=0.0.0.0:50051` — the heredoc auto-skips the cloud metadata.
+**Self-hosted:** drop `FID=...` and set `SERVER=localhost:50051` — the heredoc auto-skips the cloud metadata.
 
 **Offline-only models** (e.g. Canary): replace the streaming block with `print(asr.offline_recognize(payload, cfg).results[0].alternatives[0].transcript)`.
 
@@ -310,13 +312,13 @@ python3 "$PY_CLIENTS/scripts/asr/transcribe_file.py" \
   --input-file audio.wav
 ```
 
-> **Note.** `python-clients` tags are stale (last tag is `r2.19.0` while pip ships much newer) — always use `main`, which `git clone --depth 1` pulls by default. If `main` briefly outpaces your installed `nvidia-riva-client` and a script fails with `ImportError`, fall back to the inline Quick path above (it depends only on the pip package).
+> **Reproducibility note.** The shallow clone above follows the default branch for interactive exploration. For a reproducible deployment, check out a reviewed commit compatible with your pinned `nvidia-riva-client` version before running scripts. If a script fails with `ImportError`, use the inline Quick path above, which depends only on the pip package. See [dependency guidance](setup.md#security-and-reproducible-deployments).
 
 ### Streaming ASR (Python — gRPC)
 
 ```bash
 python3 python-clients/scripts/asr/transcribe_file.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --input-file /path/to/audio.wav \
   --language-code en-US
 ```
@@ -325,7 +327,7 @@ For real-time microphone streaming:
 
 ```bash
 python3 python-clients/scripts/asr/transcribe_mic.py \
-  --server 0.0.0.0:50051
+  --server localhost:50051
 ```
 
 ### Streaming ASR (Python — WebSocket / Realtime)
@@ -334,7 +336,7 @@ Use this for self-deployed NIMs when the HTTP/WebSocket port is exposed. The cli
 
 ```bash
 python3 python-clients/scripts/asr/realtime_asr_client.py \
-  --server 0.0.0.0:9000 \
+  --server localhost:9000 \
   --input-file /path/to/audio.wav \
   --language-code en-US \
   --model-name <streaming-model-name> \
@@ -346,7 +348,7 @@ python3 python-clients/scripts/asr/realtime_asr_client.py \
 
 ```bash
 python3 python-clients/scripts/asr/transcribe_file_offline.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --input-file /path/to/audio.wav \
   --language-code en-US
 ```
@@ -369,7 +371,7 @@ Some ASR NIMs infer the model from the deployed model repository. If passing `-F
 cd cpp-clients
 bazel build //riva/clients/asr:riva_asr_client
 ./bazel-bin/riva/clients/asr/riva_asr_client \
-  --server=0.0.0.0:50051 \
+  --server=localhost:50051 \
   --audio-file=/path/to/audio.wav
 ```
 
@@ -407,7 +409,7 @@ For the proto-level contract (request fields, response fields, `runtime_config` 
 
 ```bash
 python3 python-clients/scripts/asr/transcribe_file.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --input-file audio.wav \
   --language-code en-US \
   <feature-flags>
@@ -440,7 +442,7 @@ audio to match its own configured chunk size.
 export N=4  # num parallel streams — sweep: 1, 2, 4, 8, ...
 
 docker exec <container_name> riva_streaming_asr_client \
-  --riva_uri=0.0.0.0:50051 \
+  --riva_uri=localhost:50051 \
   --language_code=en-US \
   --audio_file=/opt/riva/examples/asr_lib/1272-135031-0000.wav \
   --chunk_duration_ms=160 \
@@ -461,7 +463,7 @@ Omit `--chunk_duration_ms` and `--simulate_realtime` (offline models process the
 export N=4
 
 docker exec <container_name> riva_streaming_asr_client \
-  --riva_uri=0.0.0.0:50051 \
+  --riva_uri=localhost:50051 \
   --language_code=en-US \
   --audio_file=/opt/riva/examples/asr_lib/1272-135031-0000.wav \
   --automatic_punctuation=true \
@@ -507,7 +509,7 @@ python python-clients/scripts/asr/transcribe_file.py \
 
 ```bash
 python3 python-clients/scripts/asr/transcribe_file.py \
-  --server 0.0.0.0:50051 --input-file audio.wav --language-code en-US
+  --server localhost:50051 --input-file audio.wav --language-code en-US
 ```
 
 **Runtime feature lookup — agent flow:** When a user asks "does Riva ASR support force_eou?" or "can I word-boost on Whisper?", the agent should:

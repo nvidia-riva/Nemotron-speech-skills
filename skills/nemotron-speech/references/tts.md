@@ -65,7 +65,7 @@ For **runtime feature questions** (voice list, SSML, streaming format): fetch or
 NVCF_FUNCTIONS_JSON=$(mktemp)
 trap 'rm -f "$NVCF_FUNCTIONS_JSON"' EXIT
 
-curl -fsS -H "Authorization: Bearer $NVIDIA_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$NVIDIA_API_KEY" | curl -fsS --header @- \
   --output "$NVCF_FUNCTIONS_JSON" \
   "https://api.nvcf.nvidia.com/v2/nvcf/functions?visibility=public,authorized"
 
@@ -102,7 +102,7 @@ python python-clients/scripts/tts/talk.py \
     --output audio.wav
 ```
 
-> **Security note:** `$NVIDIA_API_KEY` passed as a command-line argument is visible in process listings and shell history. Prefix the command with a space (`HISTCONTROL=ignorespace`) or store the key in a file with `chmod 600` and reference it at runtime.
+> **Security note:** Expanding `$NVIDIA_API_KEY` into a command-line argument exposes the key in process listings. Prefer the Python Quick path below, which reads the key in process. Shell history settings and key-file permissions do not protect a key once expanded into an argument. See [credential handling](setup.md#security-and-reproducible-deployments).
 
 **List available voices:** add `--list-voices` (drop `--text`, `--voice`, `--output`).
 
@@ -120,8 +120,8 @@ Fetch the current `CONTAINER_ID` and `NIM_TAGS_SELECTOR` for your chosen model f
 export CONTAINER_ID=<container-id-from-support-matrix>
 export NIM_TAGS_SELECTOR="<selector-from-support-matrix>"
 export LOCAL_NIM_CACHE=~/.cache/nim
-mkdir -p $LOCAL_NIM_CACHE
-sudo chown 1000:1000 $LOCAL_NIM_CACHE
+mkdir -p "$LOCAL_NIM_CACHE"
+sudo chown 1000:1000 "$LOCAL_NIM_CACHE"
 
 docker run -it --rm --name=$CONTAINER_ID \
   --runtime=nvidia \
@@ -131,8 +131,8 @@ docker run -it --rm --name=$CONTAINER_ID \
   -e NIM_TAGS_SELECTOR \
   -e NIM_HTTP_API_PORT=9000 \
   -e NIM_GRPC_API_PORT=50051 \
-  -p 9000:9000 \
-  -p 50051:50051 \
+  -p 127.0.0.1:9000:9000 \
+  -p 127.0.0.1:50051:50051 \
   -v $LOCAL_NIM_CACHE:/opt/nim/.cache \
   nvcr.io/nim/nvidia/$CONTAINER_ID:latest
 ```
@@ -155,7 +155,7 @@ If a container was already running when you arrived (shared dev box, mystery pro
 python3 - <<'PY'
 import sys, riva.client
 from riva.client.proto.riva_tts_pb2 import RivaSynthesisConfigRequest
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 try:
     cfg = riva.client.SpeechSynthesisService(auth).stub.GetRivaSynthesisConfig(
         RivaSynthesisConfigRequest(), metadata=auth.get_auth_metadata())
@@ -181,7 +181,7 @@ Voice names and pattern conventions vary per model — always discover at runtim
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --list-voices
 ```
 
@@ -205,7 +205,7 @@ This recipe uses only the `nvidia-riva-client` pip package — no `python-client
 NVCF_FUNCTIONS_JSON=$(mktemp)
 trap 'rm -f "$NVCF_FUNCTIONS_JSON"' EXIT
 
-curl -fsS -H "Authorization: Bearer $NVIDIA_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$NVIDIA_API_KEY" | curl -fsS --header @- \
   --output "$NVCF_FUNCTIONS_JSON" \
   "https://api.nvcf.nvidia.com/v2/nvcf/functions?visibility=public,authorized"
 
@@ -250,7 +250,7 @@ print(f"wrote {os.environ['OUT']} ({len(resp.audio)} bytes @ {sr} Hz)")
 PY
 ```
 
-**Self-hosted:** drop `FID=...` and set `SERVER=0.0.0.0:50051` — the heredoc auto-skips the cloud metadata. To discover voices, see Step 3's probe output or use the `list_voices` HTTP endpoint.
+**Self-hosted:** drop `FID=...` and set `SERVER=localhost:50051` — the heredoc auto-skips the cloud metadata. To discover voices, see Step 3's probe output or use the `list_voices` HTTP endpoint.
 
 ### Alternative — upstream `python-clients` CLI
 
@@ -268,7 +268,7 @@ python3 "$PY_CLIENTS/scripts/tts/talk.py" \
   --output out.wav
 ```
 
-> **Note.** `python-clients` tags are stale (last tag is `r2.19.0` while pip ships much newer) — always use `main`, which `git clone --depth 1` pulls by default. If `main` briefly outpaces your installed `nvidia-riva-client` and a script fails with `ImportError`, fall back to the inline Quick path above (it depends only on the pip package).
+> **Reproducibility note.** The shallow clone above follows the default branch for interactive exploration. For a reproducible deployment, check out a reviewed commit compatible with your pinned `nvidia-riva-client` version before running scripts. If a script fails with `ImportError`, use the inline Quick path above, which depends only on the pip package. See [dependency guidance](setup.md#security-and-reproducible-deployments).
 
 ### Offline Synthesis (Full Audio in One Response)
 
@@ -276,7 +276,7 @@ python3 "$PY_CLIENTS/scripts/tts/talk.py" \
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --language-code <LANG_CODE> \
   --text "Deploy and run speech synthesis with NVIDIA TTS NIM." \
   --voice <VOICE_NAME> \
@@ -299,7 +299,7 @@ curl -sS http://localhost:9000/v1/audio/synthesize --fail-with-body \
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --language-code <LANG_CODE> \
   --text "..." \
   --voice <VOICE_NAME> \
@@ -357,7 +357,7 @@ helm install riva-tts <chart> -f custom-values.yaml
 
 | Parameter | Description | Default |
 |-----------|-------------|---------|
-| `--server` | gRPC endpoint | `0.0.0.0:50051` |
+| `--server` | gRPC endpoint | `localhost:50051` |
 | `--text` | Text to synthesize | — |
 | `--voice` | Voice name (discover via `--list-voices`) | First available |
 | `--language-code` | Language code (e.g., `en-US`) | `en-US` |
@@ -386,7 +386,7 @@ python python-clients/scripts/tts/talk.py \
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Deploy speech synthesis with NVIDIA TTS NIM." \
   --voice <VOICE_NAME> \
   --output output.wav

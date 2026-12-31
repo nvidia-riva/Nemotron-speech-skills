@@ -82,7 +82,7 @@ If yes:
 
 [run the modality reference's inline probe]
 
-If the probe returns models, open the relevant modality reference with `SERVER=0.0.0.0:50051`. Skip the rest of this section.
+If the probe returns models, open the relevant modality reference with `SERVER=localhost:50051`. Skip the rest of this section.
 
 ### No reusable NIM → check feasibility, narrate each step
 
@@ -110,7 +110,7 @@ If the input *looks* sensitive (PII, health records, internal-confidential conte
 
 Once a path is committed:
 - **Cloud:** the modality reference shows how to discover the NVCF function-id via its file-based curl recipe in the Quick path; you don't need to pre-resolve it.
-- **Local (running NIM):** pass `SERVER=0.0.0.0:50051` when opening the relevant modality reference.
+- **Local (running NIM):** pass `SERVER=localhost:50051` when opening the relevant modality reference.
 - **Local (fresh deploy):** follow the modality reference's Step 1 deploy with `CONTAINER_ID` + `NIM_TAGS_SELECTOR` from the support matrix.
 
 For ASR, also remind the user: audio must be **mono WAV (16-bit PCM) or Opus**; the heredoc fails fast on stereo with an `ffmpeg` conversion hint.
@@ -225,7 +225,7 @@ docker run --rm --runtime=nvidia --gpus all ubuntu nvidia-smi -L 2>/dev/null | h
 NVCF_FUNCTIONS_JSON=$(mktemp)
 trap 'rm -f "$NVCF_FUNCTIONS_JSON"' EXIT
 
-curl --max-time 3 -fsS -H "Authorization: Bearer $NVIDIA_API_KEY" \
+printf 'Authorization: Bearer %s\n' "$NVIDIA_API_KEY" | curl --max-time 3 -fsS --header @- \
   --output "$NVCF_FUNCTIONS_JSON" \
   "https://api.nvcf.nvidia.com/v2/nvcf/functions?visibility=public,authorized"
 
@@ -271,7 +271,7 @@ Don't probe anything yet. Use the `NVIDIA_API_KEY` prompt template in the Proced
 
 User asked for local. Follow the existing-NIM check in the Procedure section above before any hardware probing: ask whether to reuse a running NIM, scan only after the user agrees, then narrate the gRPC probe.
 
-If the probe succeeds → hand off to [`asr.md`](asr.md) with `SERVER=0.0.0.0:50051`. Done.
+If the probe succeeds → hand off to [`asr.md`](asr.md) with `SERVER=localhost:50051`. Done.
 
 If probe fails → tell the user: "the container is up but no ASR model is bound. I'd suggest restarting the NIM, or moving on to deploying a fresh one — want me to check this system's feasibility for a fresh deploy?"
 

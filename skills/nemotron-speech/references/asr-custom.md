@@ -79,8 +79,8 @@ export CONTAINER_ID=<base-NIM-image-matching-your-model-family>
 export NIM_EXPORT_PATH=~/nim_export
 export ARTIFACT_DIR=/path/to/artifacts         # directory containing your .riva file
 
-mkdir -p $NIM_EXPORT_PATH
-sudo chown 1000:1000 $NIM_EXPORT_PATH
+mkdir -p "$NIM_EXPORT_PATH"
+sudo chown 1000:1000 "$NIM_EXPORT_PATH"
 
 ```
 
@@ -190,14 +190,14 @@ docker run -it --rm --name=$CONTAINER_ID \
   -e NIM_DISABLE_MODEL_DOWNLOAD=true \
   -e NIM_HTTP_API_PORT=9000 \
   -e NIM_GRPC_API_PORT=50051 \
-  -p 9000:9000 \
-  -p 50051:50051 \
+  -p 127.0.0.1:9000:9000 \
+  -p 127.0.0.1:50051:50051 \
   -v $NIM_EXPORT_PATH:/opt/nim/export \
   -e NIM_EXPORT_PATH=/opt/nim/export \
   nvcr.io/nim/nvidia/$CONTAINER_ID:latest
 ```
 
-> **Security note:** Environment variables passed via `-e` to Docker are visible in `docker inspect` output and process listings. For production, use Docker secrets or a secrets manager instead of passing credentials as env vars.
+> **Security note:** `-e NGC_API_KEY` inherits the key without expanding its value into Docker CLI arguments. Docker administrators can still read the container environment via `docker inspect`. For production, use a secrets manager and a delivery method supported by the deployed service. See [security guidance](setup.md#security-and-reproducible-deployments).
 
 `NIM_DISABLE_MODEL_DOWNLOAD=true` prevents the container from downloading pre-trained models from NGC and uses the custom repository from `NIM_EXPORT_PATH` instead.
 
@@ -212,7 +212,7 @@ curl -X GET http://localhost:9000/v1/health/ready
 
 ```bash
 python3 python-clients/scripts/asr/transcribe_file_offline.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --input-file /path/to/audio.wav \
   --language-code en-US
 ```

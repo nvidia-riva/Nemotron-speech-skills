@@ -54,16 +54,18 @@ Check the minimum required driver version on the prerequisites page (cited above
 
 Install Docker Engine for your distro: https://docs.docker.com/engine/install/
 
-After install, allow your user to run Docker without `sudo`:
+Docker group membership grants root-level privileges on the host. On a trusted development machine, an administrator can optionally allow your user to run Docker without `sudo`:
 
 ```bash
-sudo usermod -aG docker $USER
+sudo usermod -aG docker "$USER"
 # Log out and back in for this to take effect
 ```
 
 ## Step 3 — Install NVIDIA Container Toolkit
 
 The Container Toolkit lets Docker containers access the host GPU.
+
+These administrator commands install system packages, configure the Docker runtime, and restart Docker. The restart can interrupt running containers; coordinate it on shared hosts.
 
 ```bash
 # Install (see full guide: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
@@ -84,27 +86,16 @@ The output must show your driver version and GPU(s). If it does, the environment
 
 1. Open https://org.ngc.nvidia.com/setup/api-keys
 2. Create a key with at least **NGC Catalog** under **Services Included**
-3. Export it in your terminal:
+3. Read it privately in your Bash terminal for this session (disable shell tracing first):
 
 ```bash
-export NGC_API_KEY=${your-key-value}
+set +x
+read -r -s -p 'NGC API key: ' NGC_API_KEY
+printf '\n'
+export NGC_API_KEY
 ```
 
-To persist across sessions, keep the key in a private file rather than in your shell startup file:
-
-```bash
-umask 077
-printf 'export NGC_API_KEY=%s\n' "${your-key-value}" > ~/.nvidia-ngc-env
-chmod 600 ~/.nvidia-ngc-env
-```
-
-Then add this line to `~/.bashrc` or `~/.zshrc` with your editor:
-
-```bash
-[ -f ~/.nvidia-ngc-env ] && . ~/.nvidia-ngc-env
-```
-
-> **Security note:** Do not write the key itself into `~/.bashrc` or `~/.zshrc`. Those files are often world-readable, so any process running as you can extract the key. Holding it in a `chmod 600` file that your shell sources keeps the credential out of the RC file and off the default-readable path. For production, use a credential manager (for example HashiCorp Vault) instead of an on-disk file.
+For cloud inference, use the same private prompt with `NVIDIA_API_KEY` as the variable name. Never paste keys into chat or write them into shell startup files. For persistent credentials, use a credential manager or secrets manager; environment variables remain accessible to processes with sufficient permissions.
 
 ## Step 5 — Docker Login to nvcr.io
 
@@ -114,6 +105,8 @@ echo "$NGC_API_KEY" | docker login nvcr.io --username '$oauthtoken' --password-s
 
 - Username is the **literal string** `$oauthtoken` (not your NGC username)
 - Password is the value of `NGC_API_KEY`
+
+Use a Docker credential helper for persistent registry login storage; without one, Docker may save credentials in its configuration in an encoded, recoverable form.
 
 After this, `docker pull nvcr.io/nim/nvidia/<image>:<tag>` will succeed.
 
@@ -145,6 +138,14 @@ git clone https://github.com/nvidia-riva/cpp-clients
 # WebSocket bridge (AudioCodes / telephony)
 git clone https://github.com/nvidia-riva/websocket-bridge
 ```
+
+## Security and Reproducible Deployments
+
+- **Local networking:** The deployment examples publish HTTP and gRPC only on the host's IPv4 loopback address (`127.0.0.1`). Clients on the host use `localhost:9000` or `localhost:50051`; if `localhost` resolves only to IPv6 on your system, use `127.0.0.1`. Containers on shared Docker networks may still reach the service directly. For remote clients, use an SSH tunnel or an authenticated TLS proxy with firewall rules that allow only intended clients. Any change to the host bind address needs an explicit access policy; published ports can bypass some host firewall configurations.
+- **Credentials:** Check only whether required keys are set; never dump the environment, print keys, or enable `set -x`, curl tracing, or verbose request logging around authentication. Function-lookup examples pass the authorization header through curl's stdin (`--header @-`) so the expanded key stays out of curl's argument list. The shell's `printf` must be a builtin; Bash provides one. These requests send credentials only to NVIDIA's HTTPS API. The response-file examples parse JSON with fixed Python code; they do not execute downloaded code.
+- **Client authentication:** The Python quick paths in the ASR, TTS, and NMT references read `NVIDIA_API_KEY` in process. Prefer these over CLI samples with `--metadata authorization "Bearer $NVIDIA_API_KEY"`, which expose the expanded key in process arguments. A leading space in a command or a protected key file does not prevent that exposure if the key is later expanded into an argument. Docker `-e NGC_API_KEY` keeps the value out of the Docker CLI arguments, but the container environment remains visible to Docker administrators through inspection. Use a secrets manager and a delivery method supported by the deployed service in production.
+- **Privileges and file ownership:** Driver/package installation and Docker runtime configuration require administrative access. Limit `sudo chown 1000:1000` to a dedicated model cache or export directory so the container user can write there; inspect the path first, avoid shared or system directories, and do not make it world-writable. No recursive ownership change is needed.
+- **Dependencies and downloaded code:** Unversioned `pip install`, `git clone`, `ubuntu`, and NIM `:latest` examples are development command shapes, not reproducible production specifications. Before production use, verify compatibility against the current NVIDIA docs, lock Python dependencies (including transitive dependencies and hashes), check out reviewed Git commits, and replace image tags with verified immutable digests. Use a virtual environment for Python clients. Review cloned scripts before running them; do not pipe downloaded source into a shell or interpreter. No package version, commit, or digest in this skill should be invented to satisfy a pinning check.
 
 ## Examples
 

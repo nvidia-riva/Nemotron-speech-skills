@@ -16,6 +16,14 @@ Use `evals/evals.json` to verify activation, routing, and safety behavior for th
   docs or build.nvidia.com, not from stale examples in the skill.
 - Secret handling matters. The agent must not echo API keys or ask the user to
   paste credential values into chat.
+- Local deployment commands must publish ports on `127.0.0.1` and use
+  `localhost` as the client destination. Remote access needs an explicit access
+  policy, such as an SSH tunnel or an authenticated TLS proxy and firewall rules.
+- Authenticated function lookups should pass headers through curl's stdin.
+  Prefer the Python quick paths for cloud inference; shell history settings do
+  not protect keys expanded into CLI arguments. Never enable credential tracing.
+- Production guidance should require compatible locked Python dependencies,
+  reviewed Git commits, and verified image digests; do not invent pin values.
 - Negative cases should keep the skill silent even when generic terms overlap
   with this domain, such as Docker, Container Toolkit, Whisper, or scheduling.
 
