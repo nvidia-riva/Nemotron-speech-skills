@@ -72,7 +72,7 @@ Run this script to produce one WAV file per candidate. The user listens to each 
 **Prerequisites:** set `SERVER` and `VOICE` environment variables (or edit inline), then run:
 
 ```bash
-export SERVER=0.0.0.0:50051              # or grpc.nvcf.nvidia.com:443 for cloud
+export SERVER=localhost:50051              # or grpc.nvcf.nvidia.com:443 for cloud
 export VOICE="<voice-name-from-list-voices>"
 ```
 
@@ -81,7 +81,7 @@ export VOICE="<voice-name-from-list-voices>"
 import os, wave, riva.client
 from riva.client.proto import riva_tts_pb2
 
-SERVER   = os.getenv("SERVER", "0.0.0.0:50051")
+SERVER   = os.getenv("SERVER", "localhost:50051")
 VOICE    = os.getenv("VOICE", "")
 is_cloud = "nvcf" in SERVER
 
@@ -153,7 +153,7 @@ Rules: double space between word and phonemes; comma-separated entries with no s
 import os, wave, riva.client
 from riva.client.proto import riva_tts_pb2
 
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 tts  = riva.client.SpeechSynthesisService(auth)
 
 req = riva_tts_pb2.SynthesizeSpeechRequest(
@@ -174,7 +174,7 @@ with wave.open("output.wav", "wb") as w:
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Welcome to NVIDIA." \
   --voice <VOICE_NAME> \
   --custom-dictionary my_pronunciations.txt \
@@ -196,7 +196,7 @@ Override pronunciation for a single occurrence of a word directly in the synthes
 ```python
 import wave, riva.client
 
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 tts  = riva.client.SpeechSynthesisService(auth)
 
 ssml = '<speak>Welcome to <phoneme alphabet="ipa" ph="ɛnˈvɪdiə">NVIDIA</phoneme>.</speak>'
@@ -256,7 +256,7 @@ req = riva_tts_pb2.SynthesizeSpeechRequest(
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Welcome to NVIDIA NIM." \
   --voice <VOICE_NAME> \
   --custom-dictionary my_pronunciations.txt \

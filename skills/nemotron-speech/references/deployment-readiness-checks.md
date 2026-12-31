@@ -159,7 +159,7 @@ Do not answer hardware-compatibility questions from this skill's text alone.
 | `nvidia-smi` not found in container | Container Toolkit not configured | Reinstall/reconfigure NVIDIA Container Toolkit |
 | Health check returns 503 | Model still loading | Wait and retry; first load can take 10–30 min |
 | OOM error / container killed | Insufficient VRAM | Use a profile with lower VRAM (per support matrix) or upgrade GPU |
-| gRPC connection refused | Container not ready, or wrong port | Wait for health check; verify `-p 50051:50051` flag |
+| gRPC connection refused | Container not ready, or wrong port | Wait for health check; verify `-p 127.0.0.1:50051:50051` flag |
 | HTTP 404 on inference endpoint | Wrong API path | Use `curl http://localhost:9000/v1/health/ready` to verify container is up |
 
 ---

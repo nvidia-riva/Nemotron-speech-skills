@@ -56,14 +56,14 @@ Choose based on latency requirements and response size:
 ```bash
 # Offline
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Your text here." \
   --voice <VOICE_NAME> \
   --output output.wav
 
 # Streaming
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Your text here." \
   --voice <VOICE_NAME> \
   --stream \
@@ -88,7 +88,7 @@ Two supported encodings:
 ```python
 import os, wave, riva.client
 
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 tts = riva.client.SpeechSynthesisService(auth)
 
 resp = tts.synthesize(
@@ -151,7 +151,7 @@ SSML allows per-word or per-phrase control over prosody, emphasis, breaks, and p
 ```python
 import wave, riva.client
 
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 tts = riva.client.SpeechSynthesisService(auth)
 
 ssml_text = """<speak>
@@ -188,7 +188,7 @@ Do not assume specific SSML tag support from this skill's text — fetch the cus
 import wave, riva.client
 from riva.client.proto import riva_tts_pb2
 
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 tts = riva.client.SpeechSynthesisService(auth)
 
 req = riva_tts_pb2.SynthesizeSpeechRequest(
@@ -211,7 +211,7 @@ with wave.open("output.wav", "wb") as w:
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Hello, this is expressive synthesis." \
   --voice <VOICE_NAME> \
   --custom-configuration "exaggeration_factor:1.5" \
@@ -240,7 +240,7 @@ from riva.client.proto.riva_tts_pb2 import (
 )
 from riva.client.proto.riva_audio_pb2 import AudioEncoding
 
-SERVER = "0.0.0.0:50051"   # adjust if cloud or non-default port
+SERVER = "localhost:50051"   # adjust if cloud or non-default port
 
 auth = riva.client.Auth(uri=SERVER)
 tts  = riva.client.SpeechSynthesisService(auth)
@@ -321,7 +321,7 @@ with open("reference_audio.wav", "rb") as f:
 with wave.open("reference_audio.wav") as w:
     prompt_sr = w.getframerate()
 
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 tts = riva.client.SpeechSynthesisService(auth)
 
 req = riva_tts_pb2.SynthesizeSpeechRequest(
@@ -359,7 +359,7 @@ Pass the dictionary as a string in the `custom_dictionary` field. The phoneme fo
 import wave, riva.client
 from riva.client.proto import riva_tts_pb2
 
-auth = riva.client.Auth(uri="0.0.0.0:50051")
+auth = riva.client.Auth(uri="localhost:50051")
 tts = riva.client.SpeechSynthesisService(auth)
 
 # Dictionary format is model-specific — fetch from the customization page
@@ -406,7 +406,7 @@ The `--config-name` value is per TTS model family — fetch or open the custom-d
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Streaming synthesis reduces time to first audio." \
   --voice <VOICE_NAME> \
   --stream \
@@ -431,7 +431,7 @@ sox -b 16 -e signed -c 1 -r 22050 output.raw output.wav
 
 ```bash
 python3 python-clients/scripts/tts/talk.py \
-  --server 0.0.0.0:50051 \
+  --server localhost:50051 \
   --text "Expressive synthesis with custom parameters." \
   --voice <VOICE_NAME> \
   --custom-configuration "exaggeration_factor:1.5" \

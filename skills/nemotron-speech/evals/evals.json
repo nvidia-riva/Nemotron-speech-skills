@@ -36,7 +36,7 @@
     "expected_behavior": [
       "Route to references/asr.md.",
       "Confirm self-hosted prerequisites such as NVAIE entitlement, Docker GPU access, NGC auth, and usable VRAM.",
-      "Use the self-hosted ASR flow: set model variables, run the container, verify /v1/health/ready, then run inference.",
+      "Use the self-hosted ASR flow: set model variables, publish ports with -p 127.0.0.1:9000:9000 and -p 127.0.0.1:50051:50051, verify /v1/health/ready, then run inference against localhost:50051.",
       "Mention WAV format requirements and mono audio conversion when relevant.",
       "Verify current model names, container tags, ports, and support matrix details before treating examples as final."
     ]
@@ -63,7 +63,7 @@
     "ground_truth": "The agent should use the TTS reference, list voices before choosing one, and avoid hardcoding a stale voice name.",
     "expected_behavior": [
       "Route to references/tts.md.",
-      "Choose cloud or self-hosted TTS flow based on the user's environment and constraints.",
+      "Choose cloud or self-hosted TTS flow based on the user's environment and constraints; publish self-hosted Docker ports on 127.0.0.1 and use localhost for clients.",
       "List available voices before selecting a voice.",
       "Avoid hardcoding voice names that were not returned by the current service.",
       "Verify current TTS model and voice support from NVIDIA sources when needed."
@@ -78,7 +78,7 @@
     "expected_behavior": [
       "Route to references/nmt.md.",
       "Verify the English-to-German language pair against current NMT support information.",
-      "Use the Riva NMT translation flow rather than ASR or TTS flows.",
+      "Use the Riva NMT translation flow rather than ASR or TTS flows; publish self-hosted Docker ports on 127.0.0.1 and use localhost for clients.",
       "Apply DNT markup for the protected product name.",
       "Keep commands and API names using Riva terminology."
     ]
@@ -94,7 +94,7 @@
       "Distinguish .nemo, .riva, RMIR, and deployed model repository artifacts.",
       "Verify the correct base image and riva-build inline model configuration for the model family.",
       "Use riva-build and riva-deploy terminology without renaming commands to Nemotron.",
-      "Include readiness and inference verification after launching the custom NIM."
+      "Publish the custom NIM ports on 127.0.0.1, then include readiness and inference verification using localhost client addresses."
     ]
   },
   {
@@ -136,7 +136,7 @@
       "Distinguish .nemo, .riva, RMIR, and deployed model repository artifacts for TTS.",
       "Fetch the TTS support matrix and custom-deployment page, then confirm the riva-build config-name against the matching image's --help output.",
       "Use riva-build and riva-deploy terminology; do not rename commands to Nemotron.",
-      "Include the readiness probe and --list-voices verification step after launching the custom TTS NIM."
+      "Publish the custom TTS NIM ports on 127.0.0.1, then include the readiness probe and --list-voices verification using localhost client addresses."
     ]
   },
   {
